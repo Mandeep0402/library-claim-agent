@@ -1,0 +1,10 @@
+.env
+.venv/
+.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+sweeps/*
+!sweeps/.gitkeep
+.DS_Store
+PLAN.md

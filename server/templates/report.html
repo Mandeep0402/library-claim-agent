@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Contents claim {{ p.sweep.id }}</title>
+<style>
+body { font: 14px/1.45 -apple-system, Helvetica, Arial, sans-serif; margin: 24px; color: #222; }
+h1 { font-size: 20px; margin-bottom: 4px; }
+h2 { font-size: 16px; margin-top: 28px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { border-bottom: 1px solid #eee; padding: 4px 6px; text-align: left; vertical-align: top; }
+th { background: #f6f6f6; }
+td.n { text-align: right; white-space: nowrap; }
+.muted { color: #777; }
+.tag { font-size: 11px; padding: 1px 5px; border-radius: 3px; background: #eee; }
+.tag.needs_appraisal { background: #fde2c4; } .tag.unidentified { background: #f3d1d1; } .tag.identified, .tag.priced { background: #d5efd8; } .tag.range { background: #e2e8fb; }
+</style>
+</head>
+<body>
+<h1>Contents claim: home library</h1>
+<div class="muted">Sweep {{ p.sweep.id }} &middot; {{ p.sweep.captured_at }} &middot; {{ p.sweep.device }} &middot; {{ p.sweep.duration_s|round(0) }} s &middot; {{ p.sweep.country }} / {{ p.sweep.currency }}</div>
+
+<h2>Summary</h2>
+<table>
+<tr><td>Books found</td><td class="n">{{ t.book_count }}</td><td>Identified {{ t.books_identified }}, unidentified {{ t.books_unidentified }}, for appraisal {{ t.books_needs_appraisal }}</td></tr>
+<tr><td>Shelf run</td><td class="n">{{ t.shelf_run_m }} m</td><td></td></tr>
+<tr><td>Books replacement cost</td><td class="n">{{ cur }} {{ "{:,.0f}".format(t.books_replacement_cost) }}</td><td>Used value {{ cur }} {{ "{:,.0f}".format(t.books_used_value) }}</td></tr>
+<tr><td>Other contents</td><td class="n">{{ cur }} {{ "{:,.0f}".format(t.items_replacement_cost_low) }} to {{ "{:,.0f}".format(t.items_replacement_cost_high) }}</td><td>{{ t.items_needs_appraisal }} item(s) for appraisal</td></tr>
+<tr><td>Lines excluded from totals</td><td class="n">{{ t.excluded_from_totals }}</td><td>No sourced price, or sent for appraisal</td></tr>
+</table>
+
+<h2>Room</h2>
+<table>
+<tr><td>Dimensions</td><td>{{ r.length_m or "?" }} m x {{ r.width_m or "?" }} m, height {{ r.height_m or "not measured" }} m ({{ r.shape }})</td></tr>
+<tr><td>Floor area</td><td>{{ r.floor_area_m2 }} m&sup2; ({{ r.floor_area_ft2 }} ft&sup2;)</td></tr>
+<tr><td>Wall area</td><td>{{ r.wall_area_m2 or "not measured" }} m&sup2; {% if r.wall_area_ft2 %}({{ r.wall_area_ft2 }} ft&sup2;){% endif %}</td></tr>
+<tr><td>Shelved wall area</td><td>{{ r.shelved_wall_area_m2 or "n/a" }} m&sup2; {% if r.shelved_wall_area_ft2 %}({{ r.shelved_wall_area_ft2 }} ft&sup2;){% endif %}</td></tr>
+<tr><td>Scale</td><td>{{ r.scale_method }}, confidence {{ r.confidence }}</td></tr>
+{% for n in r.notes %}<tr><td></td><td class="muted">{{ n }}</td></tr>{% endfor %}
+</table>
+
+<h2>Books</h2>
+<table>
+<tr><th>ID</th><th>Shelf</th><th>Status</th><th>Title / author</th><th>H x T (cm)</th><th>Conf.</th><th>Replacement</th><th>Used</th><th>Frame</th></tr>
+{% for b in p.books %}
+<tr>
+<td>{{ b.id }}</td><td>{{ b.shelf }} #{{ b.position }}</td><td><span class="tag {{ b.status }}">{{ b.status }}</span></td>
+<td>{% if b.title %}{% if b.match_url %}<a href="{{ b.match_url }}">{{ b.title }}</a>{% else %}{{ b.title }}{% endif %}<br><span class="muted">{{ b.author }}{% if b.edition %} &middot; {{ b.edition }}{% endif %}</span>{% else %}<span class="muted">{{ b.spine_text or "unreadable" }}</span>{% endif %}</td>
+<td class="n">{{ b.spine_height_cm or "?" }} x {{ b.spine_thickness_cm or "?" }}</td>
+<td class="n">{{ "%.2f"|format(b.id_confidence) }}</td>
+<td class="n">{% if b.replacement_cost.amount is not none %}<a href="{{ b.replacement_cost.url }}">{{ "{:,.0f}".format(b.replacement_cost.amount) }}</a>{% if b.replacement_cost.converted %}*{% endif %}<br><span class="muted">{{ b.replacement_cost.source }}<br>{{ b.replacement_cost.retrieved_at[:10] }}</span>{% endif %}</td>
+<td class="n">{% if b.used_value.amount is not none %}<a href="{{ b.used_value.url }}">{{ "{:,.0f}".format(b.used_value.amount) }}</a>{% if b.used_value.converted %}*{% endif %}<br><span class="muted">{{ b.used_value.retrieved_at[:10] }}</span>{% endif %}</td>
+<td><a href="{{ b.frame_ref }}">frame</a> &middot; <a href="crops/{{ b.id }}.jpg">crop</a></td>
+</tr>
+{% endfor %}
+</table>
+<p class="muted">* converted from another market at the ECB reference rate.</p>
+
+<h2>Other contents</h2>
+<table>
+<tr><th>ID</th><th>Category</th><th>Description</th><th>W x H (cm)</th><th>Status</th><th>Replacement</th><th>Frame</th></tr>
+{% for i in p.items %}
+<tr>
+<td>{{ i.id }}</td><td>{{ i.category }}</td><td>{{ i.description }}{% if i.brand_model %}<br><b>{{ i.brand_model }}</b>{% endif %}</td>
+<td class="n">{{ i.dimensions_cm.w or "?" }} x {{ i.dimensions_cm.h or "?" }}</td>
+<td><span class="tag {{ i.status }}">{{ i.status }}</span></td>
+<td class="n">{% if i.replacement_cost.low is not none %}<a href="{{ i.replacement_cost.url }}">{{ "{:,.0f}".format(i.replacement_cost.low) }}{% if i.replacement_cost.high != i.replacement_cost.low %} to {{ "{:,.0f}".format(i.replacement_cost.high) }}{% endif %}</a><br><span class="muted">{{ i.replacement_cost.source }}<br>{{ i.replacement_cost.retrieved_at[:10] }}</span>{% endif %}</td>
+<td><a href="{{ i.frame_ref }}">frame</a></td>
+</tr>
+{% endfor %}
+</table>
+
+<h2>Review queue ({{ p.review_queue|length }})</h2>
+<table>
+<tr><th>Ref</th><th>Reason</th></tr>
+{% for q in p.review_queue %}<tr><td>{{ q.ref_id }}</td><td>{{ q.reason }}</td></tr>{% endfor %}
+</table>
+
+{% if p.stage_timings_s %}
+<h2>Run stats</h2>
+<table>
+{% for k, v in p.stage_timings_s.items() %}<tr><td>{{ k }}</td><td class="n">{{ "%.1f"|format(v) }} s</td></tr>{% endfor %}
+{% for k, v in p.cost_estimate_usd.items() %}<tr><td>cost: {{ k }}</td><td class="n">${{ "%.3f"|format(v) }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+</body>
+</html>
